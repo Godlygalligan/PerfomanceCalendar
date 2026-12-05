@@ -52,6 +52,9 @@ private val WindowsDarkColorScheme = darkColorScheme(
     onSurfaceVariant = WinDarkTokens.TextSecondary,
     outline = WinDarkTokens.Border,
     outlineVariant = WinDarkTokens.BorderStrong,
+    inverseSurface = WinDarkTokens.SurfaceElevated,
+    inverseOnSurface = WinDarkTokens.TextPrimary,
+    inversePrimary = WinDarkTokens.Accent,
     error = WinDarkTokens.Danger,
     onError = Color.White
 )
@@ -61,50 +64,43 @@ private val WindowsTypography = Typography(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 21.sp,
-        lineHeight = 28.sp,
-        color = WinDarkTokens.TextPrimary
+        lineHeight = 28.sp
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 22.sp,
-        color = WinDarkTokens.TextPrimary
+        lineHeight = 22.sp
     ),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
-        color = WinDarkTokens.TextPrimary
+        lineHeight = 20.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
-        color = WinDarkTokens.TextPrimary
+        lineHeight = 20.sp
     ),
     bodySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        lineHeight = 16.sp,
-        color = WinDarkTokens.TextSecondary
+        lineHeight = 16.sp
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
-        lineHeight = 16.sp,
-        color = WinDarkTokens.TextSecondary
+        lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
-        color = WinDarkTokens.TextSecondary
+        lineHeight = 14.sp
     )
 )
 

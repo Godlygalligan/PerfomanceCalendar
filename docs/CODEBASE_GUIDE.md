@@ -18,7 +18,8 @@ app/src/main/kotlin/com/performancecalendar/
 │   │   ├── CalendarGridEngine.kt        # Monday-first month grids, week rows, week/month averages, date formatting
 │   │   ├── GraphAnalyticsEngine.kt      # 1W/1M/3M/6M/1Y window resolution, sparse xFraction plotting, moving avg, stats
 │   │   ├── InsightsEngine.kt            # Week/month increase & decrease insights, within-period delta, PR detection
-│   │   └── CsvExporter.kt               # RFC-4180 CSV generator for single graphs and full backups
+│   │   ├── CsvExporter.kt               # RFC-4180 CSV generator for single graphs and full backups
+│   │   └── CsvImporter.kt               # Pure Kotlin RFC-4180 CSV parser & conflict analyzer
 │   └── repository/
 │       └── CalendarRepository.kt        # Platform-agnostic storage contract
 ├── data/                                # Persistence implementations
@@ -67,5 +68,6 @@ app/src/main/kotlin/com/performancecalendar/
 | **Saving & naming graphs (Live / Pinned)** | `ui/screens/GraphsTabScreen.kt` (`SaveGraphDialog`), `MainViewModel.saveCurrentGraph()` |
 | **Saved graphs list & sparklines** | `ui/screens/SavedGraphsTabScreen.kt`, `MiniSparklineCanvas` |
 | **PNG & CSV export / Android Share Sheet** | `platform/GraphExporter.kt`, `domain/engine/CsvExporter.kt`, `res/xml/file_paths.xml` |
+| **CSV import & conflict resolution** | `domain/engine/CsvImporter.kt`, `ui/PerformanceCalendarRoot.kt` (`⋮` menu & `CsvImportConflictDialog`) |
 | **Sample 4-month demo data loader** | `SqliteCalendarRepository.seedSampleData()` (triggered via top-right `⋮` menu) |
 | **Unit tests** | `app/src/test/kotlin/com/performancecalendar/` |

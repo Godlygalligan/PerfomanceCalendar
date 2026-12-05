@@ -25,8 +25,8 @@ A dark-themed Android calendar and performance-tracking app written in **Kotlin*
   - Tapping any insight switches the active chart straight to that metric, keeping the Calendar screen clean and focused on logging.
 - **Swipeable Tab Navigation**:
   - Smooth horizontal swiping (`HorizontalPager`) and top Fluent tab bar across **Calendar**, **Metrics**, **Graphs**, and **Saved**.
-- **Built-in Demo Data**:
-  - Open the top-right overflow menu (`⋮`) → **Load Sample Data (4 months)** to immediately populate realistic daily ratings, notes, Wed/Fri Bench Press logs, Running, Sleep, and saved graphs.
+- **Backup, Restore & Demo Data**:
+  - Open the discrete top-right overflow menu (`⋮`) to **Export All Data (CSV)**, **Import Data (CSV)** (with conflict detection prompting whether to prioritize current or imported data), or **Load Sample Data (4 months)**.
 
 ## Documentation
 

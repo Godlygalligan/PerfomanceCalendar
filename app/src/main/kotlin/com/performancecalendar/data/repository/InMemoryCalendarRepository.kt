@@ -1,5 +1,8 @@
 package com.performancecalendar.data.repository
 
+import com.performancecalendar.domain.engine.ImportConflictStrategy
+import com.performancecalendar.domain.engine.ImportResultSummary
+import com.performancecalendar.domain.engine.ParsedCsvImport
 import com.performancecalendar.domain.model.DayEntry
 import com.performancecalendar.domain.model.MetricDefinition
 import com.performancecalendar.domain.model.MetricLog
@@ -81,6 +84,73 @@ class InMemoryCalendarRepository(
 
     override suspend fun deleteSavedGraph(graphId: Long) {
         graphsFlow.value = graphsFlow.value.filterNot { it.id == graphId }
+    }
+
+    override suspend fun applyCsvImport(
+        parsed: ParsedCsvImport,
+        strategy: ImportConflictStrategy
+    ): ImportResultSummary {
+        var appliedDayUpdates = 0
+        var appliedMetricLogs = 0
+        var createdMetricsCount = 0
+
+        val entriesByDate = entriesFlow.value.associateBy { it.date }.toMutableMap()
+        for (incoming in parsed.dayRecords) {
+            val existing = entriesByDate[incoming.date]
+            val finalRating = when {
+                incoming.rating == null -> existing?.rating
+                existing?.rating == null -> incoming.rating
+                strategy == ImportConflictStrategy.PRIORITIZE_IMPORTED -> incoming.rating
+                else -> existing.rating
+            }
+            val finalNote = when {
+                incoming.note.isBlank() -> existing?.note ?: ""
+                existing == null || existing.note.isBlank() -> incoming.note
+                existing.note.trim() == incoming.note.trim() -> existing.note
+                strategy == ImportConflictStrategy.PRIORITIZE_IMPORTED -> incoming.note
+                else -> existing.note
+            }
+            val changed = existing == null || existing.rating != finalRating || existing.note != finalNote
+            if (changed && (finalRating != null || finalNote.isNotBlank())) {
+                entriesByDate[incoming.date] = DayEntry(incoming.date, finalRating, finalNote)
+                appliedDayUpdates++
+            }
+        }
+        entriesFlow.value = entriesByDate.values.sortedBy { it.date }
+
+        val metricIdByLowerName = metricsFlow.value.associate { it.name.trim().lowercase() to it.id }.toMutableMap()
+        val logsByKey = logsFlow.value.associateBy { it.metricId to it.date }.toMutableMap()
+        for (incoming in parsed.metricRecords) {
+            val key = incoming.metricName.trim().lowercase()
+            val metricId = metricIdByLowerName[key] ?: run {
+                val createdId = upsertMetric(
+                    MetricDefinition(name = incoming.metricName.trim(), unit = incoming.unit.trim())
+                )
+                metricIdByLowerName[key] = createdId
+                createdMetricsCount++
+                createdId
+            }
+            val existingLog = logsByKey[metricId to incoming.date]
+            val shouldWrite = when {
+                existingLog == null -> true
+                kotlin.math.abs(existingLog.value - incoming.value) <= 1e-6 -> false
+                strategy == ImportConflictStrategy.PRIORITIZE_IMPORTED -> true
+                else -> false
+            }
+            if (shouldWrite) {
+                val log = MetricLog(id = existingLog?.id ?: nextLogId++, metricId = metricId, date = incoming.date, value = incoming.value)
+                logsByKey[metricId to incoming.date] = log
+                appliedMetricLogs++
+            }
+        }
+        logsFlow.value = logsByKey.values.sortedBy { it.date }
+
+        return ImportResultSummary(
+            appliedDayUpdates = appliedDayUpdates,
+            appliedMetricLogs = appliedMetricLogs,
+            createdMetricsCount = createdMetricsCount,
+            skippedRows = parsed.skippedRows
+        )
     }
 
     override suspend fun seedSampleData(today: LocalDate) = Unit

@@ -1,5 +1,7 @@
 package com.performancecalendar.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -52,6 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.performancecalendar.domain.engine.CalendarGridEngine
+import com.performancecalendar.domain.engine.ImportConflictStrategy
+import com.performancecalendar.domain.engine.ImportPreview
+import com.performancecalendar.domain.engine.ImportResultSummary
 import com.performancecalendar.domain.model.ChartStyle
 import com.performancecalendar.domain.model.GraphSeries
 import com.performancecalendar.platform.GraphExporter
@@ -77,6 +84,58 @@ fun PerformanceCalendarRoot(viewModel: MainViewModel) {
 
     var overflowExpanded by remember { mutableStateOf(false) }
     var confirmClearData by remember { mutableStateOf(false) }
+    var pendingImportPreview by remember { mutableStateOf<ImportPreview?>(null) }
+
+    fun showImportResultSnackbar(summary: ImportResultSummary) {
+        val parts = buildList {
+            if (summary.appliedDayUpdates > 0) add("${summary.appliedDayUpdates} day ${if (summary.appliedDayUpdates == 1) "entry" else "entries"}")
+            if (summary.appliedMetricLogs > 0) add("${summary.appliedMetricLogs} metric ${if (summary.appliedMetricLogs == 1) "log" else "logs"}")
+            if (summary.createdMetricsCount > 0) add("${summary.createdMetricsCount} new ${if (summary.createdMetricsCount == 1) "metric" else "metrics"}")
+        }
+        val msg = if (parts.isEmpty()) {
+            "CSV imported — your existing data already matched all entries"
+        } else {
+            "Imported ${parts.joinToString(", ")}"
+        }
+        scope.launch { snackbarHostState.showSnackbar(msg) }
+    }
+
+    val csvPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val readResult = runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: error("Could not open the selected file.")
+        }
+        readResult.fold(
+            onFailure = { err ->
+                scope.launch {
+                    snackbarHostState.showSnackbar("Failed to read CSV: ${err.message}")
+                }
+            },
+            onSuccess = { text ->
+                viewModel.prepareCsvImport(text).fold(
+                    onFailure = { err ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(err.message ?: "Invalid CSV file")
+                        }
+                    },
+                    onSuccess = { preview ->
+                        if (preview.hasConflicts) {
+                            pendingImportPreview = preview
+                        } else {
+                            viewModel.executeCsvImport(
+                                preview = preview,
+                                strategy = ImportConflictStrategy.PRIORITIZE_IMPORTED,
+                                onComplete = ::showImportResultSnackbar
+                            )
+                        }
+                    }
+                )
+            }
+        )
+    }
 
     fun navigateToTab(tab: AppTab) {
         scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
@@ -103,7 +162,23 @@ fun PerformanceCalendarRoot(viewModel: MainViewModel) {
     Scaffold(
         containerColor = WinDarkTokens.CanvasBg,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.navigationBarsPadding()
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = WinDarkTokens.SurfaceElevated,
+                    contentColor = WinDarkTokens.TextPrimary,
+                    actionColor = WinDarkTokens.Accent,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .border(1.dp, WinDarkTokens.BorderStrong, RoundedCornerShape(8.dp))
+                )
+            }
+        },
         topBar = {
             Column(
                 modifier = Modifier
@@ -199,6 +274,21 @@ fun PerformanceCalendarRoot(viewModel: MainViewModel) {
                                             if (res.isSuccess) "Full CSV backup ready" else "Backup export failed"
                                         )
                                     }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Import Data (CSV)",
+                                        color = WinDarkTokens.TextPrimary,
+                                        fontSize = 13.sp
+                                    )
+                                },
+                                onClick = {
+                                    overflowExpanded = false
+                                    csvPickerLauncher.launch(
+                                        arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")
+                                    )
                                 }
                             )
                             DropdownMenuItem(
@@ -312,6 +402,21 @@ fun PerformanceCalendarRoot(viewModel: MainViewModel) {
         }
     }
 
+    pendingImportPreview?.let { preview ->
+        CsvImportConflictDialog(
+            preview = preview,
+            onChoose = { strategy ->
+                pendingImportPreview = null
+                viewModel.executeCsvImport(
+                    preview = preview,
+                    strategy = strategy,
+                    onComplete = ::showImportResultSnackbar
+                )
+            },
+            onDismiss = { pendingImportPreview = null }
+        )
+    }
+
     if (confirmClearData) {
         AlertDialog(
             onDismissRequest = { confirmClearData = false },
@@ -339,6 +444,112 @@ fun PerformanceCalendarRoot(viewModel: MainViewModel) {
             }
         )
     }
+}
+
+@Composable
+private fun CsvImportConflictDialog(
+    preview: ImportPreview,
+    onChoose: (ImportConflictStrategy) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val conflictDetails = buildList {
+        if (preview.ratingConflictsCount > 0) {
+            add("${preview.ratingConflictsCount} day ${if (preview.ratingConflictsCount == 1) "rating" else "ratings"}")
+        }
+        if (preview.noteConflictsCount > 0) {
+            add("${preview.noteConflictsCount} daily ${if (preview.noteConflictsCount == 1) "note" else "notes"}")
+        }
+        if (preview.metricLogConflictsCount > 0) {
+            add("${preview.metricLogConflictsCount} metric ${if (preview.metricLogConflictsCount == 1) "entry" else "entries"}")
+        }
+    }.joinToString(", ")
+
+    val sampleDatesText = if (preview.sampleConflictDates.isNotEmpty()) {
+        val dates = preview.sampleConflictDates.joinToString(", ") { CalendarGridEngine.formatShortDate(it) }
+        " (e.g. $dates)"
+    } else {
+        ""
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = WinDarkTokens.SurfaceElevated,
+        title = {
+            Text(
+                text = "Imported Data Conflicts",
+                color = WinDarkTokens.TextPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "The CSV file contains values that differ from data you already have saved: $conflictDetails$sampleDatesText.",
+                    color = WinDarkTokens.TextPrimary,
+                    fontSize = 13.sp
+                )
+                Text(
+                    text = "All non-overlapping dates and metrics will be added either way. For entries that overlap, which data should be prioritized?",
+                    color = WinDarkTokens.TextSecondary,
+                    fontSize = 12.sp
+                )
+
+                // Option 1: Prioritize Current Data
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(WinDarkTokens.Surface)
+                        .border(1.dp, WinDarkTokens.Accent.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                        .clickable { onChoose(ImportConflictStrategy.PRIORITIZE_CURRENT) }
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "Prioritize Current Data (Keep existing)",
+                        color = WinDarkTokens.Accent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Keep what is already saved in the app whenever dates overlap. Only fill in blank fields and new dates from the CSV.",
+                        color = WinDarkTokens.TextSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+
+                // Option 2: Prioritize New CSV Data
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(WinDarkTokens.Surface)
+                        .border(1.dp, WinDarkTokens.BorderStrong, RoundedCornerShape(8.dp))
+                        .clickable { onChoose(ImportConflictStrategy.PRIORITIZE_IMPORTED) }
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "Prioritize New CSV Data (Overwrite existing)",
+                        color = WinDarkTokens.TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Replace conflicting ratings, notes, and metric values with the imported CSV values. Non-conflicting app data stays untouched.",
+                        color = WinDarkTokens.TextSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = WinDarkTokens.TextSecondary)
+            }
+        }
+    )
 }
 
 @Composable

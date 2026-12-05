@@ -45,7 +45,7 @@ object CsvExporter {
                 sb.append(date.toString()).append(',')
                 sb.append(entry?.rating?.toString() ?: "").append(',')
                 sb.append(escapeCsv(entry?.note ?: "")).append(',')
-                sb.append(",,\n")
+                sb.appendLine(",,")
             } else {
                 for (log in dayLogs) {
                     val metric = metricById[log.metricId]

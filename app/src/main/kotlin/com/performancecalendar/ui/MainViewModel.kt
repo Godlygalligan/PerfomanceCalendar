@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.performancecalendar.domain.engine.CalendarGridEngine
+import com.performancecalendar.domain.engine.CsvImporter
 import com.performancecalendar.domain.engine.GraphAnalyticsEngine
+import com.performancecalendar.domain.engine.ImportConflictStrategy
+import com.performancecalendar.domain.engine.ImportPreview
+import com.performancecalendar.domain.engine.ImportResultSummary
 import com.performancecalendar.domain.engine.InsightsEngine
 import com.performancecalendar.domain.engine.MetricPeriodInsight
 import com.performancecalendar.domain.engine.PeriodInsightsReport
@@ -475,6 +479,31 @@ class MainViewModel(
 
     fun deleteSavedGraph(graphId: Long) {
         viewModelScope.launch { repository.deleteSavedGraph(graphId) }
+    }
+
+    // --- CSV Import ---
+
+    fun prepareCsvImport(csvText: String): Result<ImportPreview> {
+        val state = uiState.value
+        return CsvImporter.parse(csvText).map { parsed ->
+            CsvImporter.analyzeConflicts(
+                parsed = parsed,
+                existingEntries = state.entriesByDate.values.toList(),
+                existingMetrics = state.metrics,
+                existingLogs = state.allLogs
+            )
+        }
+    }
+
+    fun executeCsvImport(
+        preview: ImportPreview,
+        strategy: ImportConflictStrategy,
+        onComplete: (ImportResultSummary) -> Unit
+    ) {
+        viewModelScope.launch {
+            val summary = repository.applyCsvImport(preview.parsed, strategy)
+            onComplete(summary)
+        }
     }
 
     // --- Sample Data & Data Tools ---

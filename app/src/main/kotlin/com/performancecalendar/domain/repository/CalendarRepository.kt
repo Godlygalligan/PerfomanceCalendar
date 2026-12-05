@@ -1,5 +1,8 @@
 package com.performancecalendar.domain.repository
 
+import com.performancecalendar.domain.engine.ImportConflictStrategy
+import com.performancecalendar.domain.engine.ImportResultSummary
+import com.performancecalendar.domain.engine.ParsedCsvImport
 import com.performancecalendar.domain.model.DayEntry
 import com.performancecalendar.domain.model.MetricDefinition
 import com.performancecalendar.domain.model.MetricLog
@@ -31,6 +34,11 @@ interface CalendarRepository {
     suspend fun saveGraph(graph: SavedGraph): Long
     suspend fun renameSavedGraph(graphId: Long, newName: String)
     suspend fun deleteSavedGraph(graphId: Long)
+
+    suspend fun applyCsvImport(
+        parsed: ParsedCsvImport,
+        strategy: ImportConflictStrategy
+    ): ImportResultSummary
 
     suspend fun seedSampleData(today: LocalDate)
     suspend fun clearAllData()

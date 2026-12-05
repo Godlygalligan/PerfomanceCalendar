@@ -8,6 +8,9 @@ import com.performancecalendar.data.db.DatabaseSchema.MetricDefinitions
 import com.performancecalendar.data.db.DatabaseSchema.MetricLogs
 import com.performancecalendar.data.db.DatabaseSchema.SavedGraphs
 import com.performancecalendar.data.db.PerformanceDatabaseHelper
+import com.performancecalendar.domain.engine.ImportConflictStrategy
+import com.performancecalendar.domain.engine.ImportResultSummary
+import com.performancecalendar.domain.engine.ParsedCsvImport
 import com.performancecalendar.domain.model.ChartStyle
 import com.performancecalendar.domain.model.DayEntry
 import com.performancecalendar.domain.model.GraphSourceType
@@ -181,6 +184,115 @@ class SqliteCalendarRepository(
         val db = dbHelper.writableDatabase
         db.delete(SavedGraphs.TABLE, "${SavedGraphs.COL_ID} = ?", arrayOf(graphId.toString()))
         savedGraphsFlow.value = querySavedGraphs(db)
+    }
+
+    override suspend fun applyCsvImport(
+        parsed: ParsedCsvImport,
+        strategy: ImportConflictStrategy
+    ): ImportResultSummary = withContext(Dispatchers.IO) {
+        val db = dbHelper.writableDatabase
+        val now = System.currentTimeMillis()
+        var appliedDayUpdates = 0
+        var appliedMetricLogs = 0
+        var createdMetricsCount = 0
+
+        db.beginTransaction()
+        try {
+            val existingEntriesByDate = queryDayEntries(db).associateBy { it.date }.toMutableMap()
+            val existingMetrics = queryMetrics(db).toMutableList()
+            val metricIdByLowerName = existingMetrics.associate { it.name.trim().lowercase() to it.id }.toMutableMap()
+            val existingLogsByKey = queryMetricLogs(db).associateBy { it.metricId to it.date }.toMutableMap()
+
+            // 1. Merge day ratings and notes field-by-field according to priority strategy
+            for (incoming in parsed.dayRecords) {
+                val existing = existingEntriesByDate[incoming.date]
+                val finalRating = when {
+                    incoming.rating == null -> existing?.rating
+                    existing?.rating == null -> incoming.rating
+                    strategy == ImportConflictStrategy.PRIORITIZE_IMPORTED -> incoming.rating
+                    else -> existing.rating
+                }
+                val finalNote = when {
+                    incoming.note.isBlank() -> existing?.note ?: ""
+                    existing == null || existing.note.isBlank() -> incoming.note
+                    existing.note.trim() == incoming.note.trim() -> existing.note
+                    strategy == ImportConflictStrategy.PRIORITIZE_IMPORTED -> incoming.note
+                    else -> existing.note
+                }
+
+                val changed = existing == null ||
+                    existing.rating != finalRating ||
+                    existing.note != finalNote
+
+                if (changed && (finalRating != null || finalNote.isNotBlank())) {
+                    val values = ContentValues().apply {
+                        put(DayEntries.COL_DATE, incoming.date.toString())
+                        if (finalRating != null) put(DayEntries.COL_RATING, finalRating) else putNull(DayEntries.COL_RATING)
+                        put(DayEntries.COL_NOTE, finalNote)
+                        put(DayEntries.COL_UPDATED_AT, now)
+                    }
+                    db.insertWithOnConflict(DayEntries.TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                    existingEntriesByDate[incoming.date] = DayEntry(incoming.date, finalRating, finalNote, now)
+                    appliedDayUpdates++
+                }
+            }
+
+            // 2. Ensure referenced custom metrics exist and merge metric logs
+            var nextColorIndex = existingMetrics.size
+            for (incoming in parsed.metricRecords) {
+                val normalizedName = incoming.metricName.trim()
+                val key = normalizedName.lowercase()
+                val metricId = metricIdByLowerName[key] ?: run {
+                    val color = MetricDefinition.DEFAULT_METRIC_COLORS[nextColorIndex % MetricDefinition.DEFAULT_METRIC_COLORS.size]
+                    nextColorIndex++
+                    val newId = insertMetricTx(
+                        db,
+                        MetricDefinition(
+                            name = normalizedName,
+                            unit = incoming.unit.trim(),
+                            colorHex = color,
+                            scheduledDays = emptySet(),
+                            createdAtEpochMillis = now
+                        )
+                    )
+                    metricIdByLowerName[key] = newId
+                    createdMetricsCount++
+                    newId
+                }
+
+                val logKey = metricId to incoming.date
+                val existingLog = existingLogsByKey[logKey]
+                val shouldWrite = when {
+                    existingLog == null -> true
+                    kotlin.math.abs(existingLog.value - incoming.value) <= 1e-6 -> false
+                    strategy == ImportConflictStrategy.PRIORITIZE_IMPORTED -> true
+                    else -> false
+                }
+
+                if (shouldWrite) {
+                    insertLogTx(db, metricId, incoming.date, incoming.value, now)
+                    existingLogsByKey[logKey] = MetricLog(
+                        metricId = metricId,
+                        date = incoming.date,
+                        value = incoming.value,
+                        updatedAtEpochMillis = now
+                    )
+                    appliedMetricLogs++
+                }
+            }
+
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+
+        refreshAllSync()
+        ImportResultSummary(
+            appliedDayUpdates = appliedDayUpdates,
+            appliedMetricLogs = appliedMetricLogs,
+            createdMetricsCount = createdMetricsCount,
+            skippedRows = parsed.skippedRows
+        )
     }
 
     override suspend fun clearAllData() = withContext(Dispatchers.IO) {
