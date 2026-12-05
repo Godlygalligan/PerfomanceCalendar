@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft drop shadow under calendar card -->
+    <path
+        android:fillColor="#55000000"
+        android:pathData="M37,35 L71,35 Q80,35 80,44 L80,73 Q80,82 71,82 L37,82 Q28,82 28,73 L28,44 Q28,35 37,35 Z" />
+
+    <!-- Main dark calendar card body -->
+    <path
+        android:pathData="M36,33 L72,33 Q79,33 79,40 L79,72 Q79,79 72,79 L36,79 Q29,79 29,72 L29,40 Q29,33 36,33 Z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#FF3F4856">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="33"
+                android:endX="54"
+                android:endY="79"
+                android:type="linear">
+                <item android:color="#FF2B313C" android:offset="0.0" />
+                <item android:color="#FF20242C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Fluent sky-blue calendar top bar -->
+    <path android:pathData="M36,33 L72,33 Q79,33 79,40 L79,45 L29,45 L29,40 Q29,33 36,33 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="29"
+                android:startY="33"
+                android:endX="79"
+                android:endY="45"
+                android:type="linear">
+                <item android:color="#FF60CDFF" android:offset="0.0" />
+                <item android:color="#FF2596E6" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Left binder ring -->
+    <path
+        android:fillColor="#FFF3F6FA"
+        android:pathData="M41.5,28 L42.5,28 Q44.5,28 44.5,30 L44.5,36 Q44.5,38 42.5,38 L41.5,38 Q39.5,38 39.5,36 L39.5,30 Q39.5,28 41.5,28 Z" />
+
+    <!-- Right binder ring -->
+    <path
+        android:fillColor="#FFF3F6FA"
+        android:pathData="M65.5,28 L66.5,28 Q68.5,28 68.5,30 L68.5,36 Q68.5,38 66.5,38 L65.5,38 Q63.5,38 63.5,36 L63.5,30 Q63.5,28 65.5,28 Z" />
+
+    <!-- Row 1: Red -> Orange -> Yellow -> Green heatmap tiles -->
+    <path
+        android:fillColor="#FFE53935"
+        android:pathData="M36.5,49 L41.5,49 Q43,49 43,50.5 L43,55.5 Q43,57 41.5,57 L36.5,57 Q35,57 35,55.5 L35,50.5 Q35,49 36.5,49 Z" />
+    <path
+        android:fillColor="#FFFB8C00"
+        android:pathData="M46.5,49 L51.5,49 Q53,49 53,50.5 L53,55.5 Q53,57 51.5,57 L46.5,57 Q45,57 45,55.5 L45,50.5 Q45,49 46.5,49 Z" />
+    <path
+        android:fillColor="#FFFDD835"
+        android:pathData="M56.5,49 L61.5,49 Q63,49 63,50.5 L63,55.5 Q63,57 61.5,57 L56.5,57 Q55,57 55,55.5 L55,50.5 Q55,49 56.5,49 Z" />
+    <path
+        android:fillColor="#FF43A047"
+        android:pathData="M66.5,49 L71.5,49 Q73,49 73,50.5 L73,55.5 Q73,57 71.5,57 L66.5,57 Q65,57 65,55.5 L65,50.5 Q65,49 66.5,49 Z" />
+
+    <!-- Row 2: Warm -> Strong progression tiles -->
+    <path
+        android:fillColor="#FF3B4350"
+        android:pathData="M36.5,59 L41.5,59 Q43,59 43,60.5 L43,65.5 Q43,67 41.5,67 L36.5,67 Q35,67 35,65.5 L35,60.5 Q35,59 36.5,59 Z" />
+    <path
+        android:fillColor="#FFFDD835"
+        android:pathData="M46.5,59 L51.5,59 Q53,59 53,60.5 L53,65.5 Q53,67 51.5,67 L46.5,67 Q45,67 45,65.5 L45,60.5 Q45,59 46.5,59 Z" />
+    <path
+        android:fillColor="#FF66BB6A"
+        android:pathData="M56.5,59 L61.5,59 Q63,59 63,60.5 L63,65.5 Q63,67 61.5,67 L56.5,67 Q55,67 55,65.5 L55,60.5 Q55,59 56.5,59 Z" />
+    <path
+        android:fillColor="#FF43A047"
+        android:pathData="M66.5,59 L71.5,59 Q73,59 73,60.5 L73,65.5 Q73,67 71.5,67 L66.5,67 Q65,67 65,65.5 L65,60.5 Q65,59 66.5,59 Z" />
+
+    <!-- Rising performance sparkline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,74 L45,71.5 L53,73.5 L62,70 L71,69"
+        android:strokeWidth="2.3"
+        android:strokeColor="#FF60CDFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Sparkline peak dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M71,67.2 A1.8,1.8 0 1,0 71,70.8 A1.8,1.8 0 1,0 71,67.2 Z" />
+</vector>
